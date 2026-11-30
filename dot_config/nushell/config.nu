@@ -480,3 +480,25 @@ def rgv [query: string = ""] {
 alias or = openrgb --noautoconnect --device "MSI MAG B650M" --mode Static --brightness 10 --color 002626
 $env.config.max_last_result_size = 100mb
 $env.config.abbreviations = ($env.config.abbreviations | upsert '_' '$ans.last')
+# upd mirrios w/ reflector
+def ref [] {
+   let action = ["Get mirror list" "Write mirrorlist"]
+       | input list "Choose an action:"
+
+   let flags = ["--latest" "20" "--protocol" "https" "--sort" "rate"]
+
+   match $action {
+       "Get mirror list" => {
+           ^reflector ...$flags
+       }
+       "Write mirrorlist" => {
+           ^sudo cp /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.bak
+           if $env.LAST_EXIT_CODE != 0 {
+               error make {msg: "Backup failed; mirror list unchanged"}
+           }
+
+           ^sudo reflector ...$flags --save /etc/pacman.d/mirrorlist
+       }
+       _ => {}
+   }
+}
