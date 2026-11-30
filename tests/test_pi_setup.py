@@ -25,12 +25,14 @@ class PiSetupTests(unittest.TestCase):
         self.agent.mkdir(parents=True)
         self.manifest = json.loads((ROOT / "dot_pi/agent/extensions.json").read_text())
         (self.agent / "extensions.json").write_text(json.dumps(self.manifest))
+        shutil.copy2(ROOT / "dot_pi/agent/model-presets.json", self.agent)
+        self.presets = json.loads((self.agent / "model-presets.json").read_text())
         self.home_patch = patch.object(setup.Path, "home", return_value=self.home)
         self.home_patch.start()
         self.addCleanup(self.home_patch.stop)
 
     def test_settings_migrate_conflicts_preserve_auth_and_models(self):
-        settings = {"defaultProvider": "openai-codex", "defaultModel": "personal-model",
+        settings = {"defaultProvider": "local", "defaultModel": "personal-model", "theme": "light",
                     "enabledModels": ["openai-codex/*"], "packages": [
                         "npm:@pi-unipi/unipi", "npm:@pi-unipi/notify@2.1.1",
                         {"source": "npm:pi-subagents@0.32.0", "skills": []},
@@ -43,9 +45,9 @@ class PiSetupTests(unittest.TestCase):
             (self.agent / name).write_text("machine-local")
         setup.reconcile_settings(self.agent, self.manifest)
         updated = json.loads(path.read_text())
-        self.assertEqual(updated["defaultProvider"], "openai-codex")
-        self.assertEqual(updated["defaultModel"], "personal-model")
-        self.assertEqual(updated["enabledModels"], settings["enabledModels"])
+        for key, value in self.presets.items():
+            self.assertEqual(updated[key], value)
+        self.assertEqual(updated["theme"], "light")
         self.assertEqual(updated["packages"], ["npm:personal-tool@1.0.0"] + [
             x for x in self.manifest["always"] if x.startswith("npm:")])
         self.assertEqual((self.agent / "settings.json.before-dotfiles").read_text(), original)
@@ -55,11 +57,11 @@ class PiSetupTests(unittest.TestCase):
         for name in ("auth.json", "models.json"):
             self.assertEqual((self.agent / name).read_text(), "machine-local")
 
-    def test_fresh_settings_do_not_force_a_provider(self):
+    def test_fresh_settings_apply_shared_model_presets(self):
         setup.reconcile_settings(self.agent, self.manifest)
         settings = json.loads((self.agent / "settings.json").read_text())
-        self.assertEqual(set(settings), {"packages"})
-        self.assertFalse(any("omni" in source for source in settings["packages"]))
+        self.assertFalse(any("omni" in source for source in settings.pop("packages")))
+        self.assertEqual(settings, self.presets)
 
     def test_dependencies_skip_unchanged_and_retry_changes_or_missing_modules(self):
         directory = self.agent / "extensions/local"

@@ -26,8 +26,11 @@ Setup does not update unrelated packages; use `pi update --extensions` explicitl
 for those. Network access is needed for missing or changed dependencies.
 Pi's managed Node/npm path is included even before restarting your shell.
 
-Existing `auth.json`, `models.json`, provider/model defaults and unrelated
-settings/packages are preserved. The first migration saves
+Setup merges the defaults and `Ctrl+P` model list from
+[`model-presets.json`](model-presets.json) into the ignored `settings.json`.
+To change them across machines, edit the preset file and rerun `update.nu`;
+local edits to those keys are replaced on sync. Existing `auth.json`,
+`models.json` and unrelated settings/packages are preserved. The first migration saves
 `settings.json.before-dotfiles`. It removes legacy global UniPi/notify packages
 that duplicate tools, old pi-subagents/pi-intercom packages with invalid host
 runtime dependencies, and global OmniRoute loading. Their files may remain
@@ -74,8 +77,7 @@ pi auth login openai-codex
 hpi --provider openai-codex --model <your-codex-model-id>
 ```
 
-No OmniRoute endpoint or key is required for this path, and setup does not change
-an existing default provider or model.
+No OmniRoute endpoint or key is required for this path.
 
 ## Modes
 
@@ -90,21 +92,3 @@ This does not disable provider-side retention or extension caches.
 model-callable notification tool or notification skills. See
 [`extensions/notify-auto/README.md`](extensions/notify-auto/README.md) for setup
 and settings commands.
-
-Configure Luna Max and Sol High as the two models cycled by `Ctrl+P`:
-
-```bash
-python3 - <<'PY'
-import json
-from pathlib import Path
-
-path = Path.home() / ".pi/agent/settings.json"
-path.parent.mkdir(parents=True, exist_ok=True)
-settings = json.loads(path.read_text()) if path.exists() else {}
-settings["enabledModels"] = [
-    "openai-codex/gpt-5.6-luna:max",
-    "openai-codex/gpt-5.6-sol:high",
-]
-path.write_text(json.dumps(settings, indent=2) + "\n")
-PY
-```

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare Pi without replacing machine-local credentials or model settings."""
+"""Prepare Pi with shared model presets and machine-local credentials."""
 import hashlib
 import json
 import os
@@ -24,6 +24,10 @@ def npm_name(source):
 def reconcile_settings(agent, manifest):
     path = agent / "settings.json"
     settings = json.loads(path.read_text()) if path.exists() else {}
+    presets = json.loads((agent / "model-presets.json").read_text())
+    for key in ("defaultProvider", "defaultModel", "defaultThinkingLevel", "enabledModels"):
+        if key in presets:
+            settings[key] = presets[key]
     sources = [source for source in manifest["always"] if source.startswith("npm:")]
     replaced = LEGACY_PACKAGES | {npm_name(source) for source in sources}
     packages = [entry for entry in settings.get("packages", [])
@@ -130,7 +134,7 @@ def main():
         raise RuntimeError(result.stderr or result.stdout)
     if result.stderr:
         print(result.stderr, file=sys.stderr, end="")
-    print("Pi and pinned extensions are ready. OmniRoute needs no extension; use models.json.")
+    print("Pi and pinned extensions are ready.")
 
 
 if __name__ == "__main__":

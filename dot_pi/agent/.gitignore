@@ -1,5 +1,6 @@
 *.json
 !extensions.json
+!/model-presets.json
 settings.json.before-dotfiles
 *.jsonl
 .cache/
