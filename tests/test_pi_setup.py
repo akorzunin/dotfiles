@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -60,6 +61,59 @@ class PiSetupTests(unittest.TestCase):
         self.assertEqual(set(settings), {"packages"})
         self.assertFalse(any("omni" in source for source in settings["packages"]))
 
+    def test_dependencies_skip_unchanged_and_retry_changes_or_missing_modules(self):
+        directory = self.agent / "extensions/local"
+        directory.mkdir(parents=True)
+        (directory / "package.json").write_text('{"dependencies": {}}')
+        lock = directory / "package-lock.json"
+        lock.write_text('{}')
+        with patch.object(setup, "run") as run:
+            setup.install_dependencies("npm", {}, directory, clean=True)
+            setup.install_dependencies("npm", {}, directory, clean=True)
+            self.assertEqual(run.call_count, 1)
+            lock.write_text('{"lockfileVersion": 3}')
+            setup.install_dependencies("npm", {}, directory, clean=True)
+            self.assertEqual(run.call_count, 2)
+            shutil.rmtree(directory / "node_modules")
+            setup.install_dependencies("npm", {}, directory, clean=True)
+            self.assertEqual(run.call_count, 3)
+            (directory / "package.json").write_text('{"dependencies": {}, "private": true}')
+            run.side_effect = subprocess.CalledProcessError(1, "npm")
+            with self.assertRaises(subprocess.CalledProcessError):
+                setup.install_dependencies("npm", {}, directory, clean=True)
+            self.assertFalse((directory / "node_modules/.dotfiles-dependencies").exists())
+            run.side_effect = None
+            setup.install_dependencies("npm", {}, directory, clean=True)
+            self.assertEqual(run.call_count, 5)
+
+    def test_managed_npm_pins_together_preserves_personal_packages_and_repairs_locks(self):
+        directory = self.agent / "npm"
+        (directory / "node_modules").mkdir(parents=True)
+        project = {"name": "pi-extensions", "private": True, "dependencies": {
+            "@juicesharp/rpiv-ask-user-question": "^2.4.0", "personal-tool": "^1.0.0",
+            "@pi-unipi/notify": "^2.2.1", "omniroute-pi-ext-integration": "^2.0.1",
+            "omniroute-agent-extension": "1.0.0"}}
+        (directory / "package.json").write_text(json.dumps(project))
+        locks = [directory / "package-lock.json", directory / "node_modules/.package-lock.json"]
+        malformed = json.dumps({"packages": {"../../../Documents/dotfiles/Documents/dotfiles/npm": {}}})
+        for lock in locks:
+            lock.write_text(malformed)
+        setup.reconcile_npm(self.agent, self.manifest)
+        dependencies = json.loads((directory / "package.json").read_text())["dependencies"]
+        self.assertEqual(dependencies["personal-tool"], "^1.0.0")
+        for source in self.manifest["always"]:
+            if source.startswith("npm:"):
+                self.assertEqual(dependencies[setup.npm_name(source)], source.rsplit("@", 1)[1])
+        self.assertFalse(set(dependencies) & setup.LEGACY_PACKAGES)
+        for lock in locks:
+            self.assertFalse(lock.exists())
+            self.assertEqual(lock.with_name(lock.name + ".before-dotfiles").read_text(), malformed)
+            lock.write_text('{"packages": {"node_modules/personal-tool": {}}}')
+        setup.reconcile_npm(self.agent, self.manifest)
+        for lock in locks:
+            self.assertTrue(lock.exists())
+            self.assertEqual(lock.with_name(lock.name + ".before-dotfiles").read_text(), malformed)
+
     def test_existing_install_dependencies_and_prefetch(self):
         for name in ("bash-scoring", "notify-auto"):
             package = self.agent / "extensions" / name
@@ -73,9 +127,10 @@ class PiSetupTests(unittest.TestCase):
         download.assert_not_called()
         for call in run.call_args_list[:2]:
             self.assertEqual(call.args[0], ["/bin/npm", "ci", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"])
-        self.assertEqual(run.call_args_list[2].args[0], ["/bin/pi", "update", "--extensions"])
+        self.assertEqual(run.call_args_list[2].args[0], ["/bin/npm", "install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"])
+        self.assertFalse(any(call.args[0][0] == "/bin/pi" for call in run.call_args_list))
         args = warm.call_args.args[0]
-        self.assertIn("npm:omniroute-pi-ext-integration@2.0.1", args)
+        self.assertFalse(any("omniroute" in arg for arg in args))
         self.assertIn("--no-extensions", args)
         self.assertEqual(args[-1], "--help")
         self.assertEqual(warm.call_args.kwargs["env"]["PI_CODING_AGENT_DIR"], str(self.agent))

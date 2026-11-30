@@ -13,14 +13,6 @@ def --wrapped main [
         if ($source | str starts-with "npm:") { $source } else { $agent_dir | path join $source }
     })
     let subagent_extensions = $manifest.subagent
-    # Pin known opt-in sources too, but leave arbitrary user extensions untouched.
-    let args = ($args | enumerate | each {|item|
-        if $item.index > 0 and (($args | get ($item.index - 1)) in [-e --extension]) {
-            $manifest.optional | where {|source| ($source | str replace -r '@[0-9]+\.[0-9]+\.[0-9]+$' '') == $item.item } | get -o 0 | default $item.item
-        } else {
-            $item.item
-        }
-    })
     let is_child = (($env.PI_SUBAGENT_CHILD? | default "") != "")
     let mode = if $is_child {
         "edit"

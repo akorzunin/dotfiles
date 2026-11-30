@@ -8,8 +8,5 @@
   ],
   "subagent": [
     "npm:pi-subagents-lite@1.16.0"
-  ],
-  "optional": [
-    "npm:omniroute-pi-ext-integration@2.0.1"
   ]
 }

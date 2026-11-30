@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prepare Pi without replacing machine-local credentials or model settings."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ import urllib.request
 
 # These old global registrations overlap the curated tools or have invalid host dependencies.
 LEGACY_PACKAGES = {"@pi-unipi/unipi", "@pi-unipi/notify", "pi-subagents", "pi-intercom",
-                   "omniroute-pi-ext-integration"}
+                   "omniroute-pi-ext-integration", "omniroute-agent-extension"}
 
 
 def npm_name(source):
@@ -41,6 +42,56 @@ def run(args, env, **kwargs):
     subprocess.run(args, env=env, check=True, **kwargs)
 
 
+def install_dependencies(npm, env, directory, clean=False):
+    files = [directory / name for name in ("package.json", "package-lock.json")]
+    fingerprint = hashlib.sha256(b"\0".join(path.read_bytes() if path.exists() else b""
+                                            for path in files)).hexdigest()
+    stamp = directory / "node_modules/.dotfiles-dependencies"
+    if stamp.exists() and stamp.read_text() == fingerprint:
+        return
+    # Invalidate before installing: a failed install must be retried on the next sync.
+    stamp.unlink(missing_ok=True)
+    print(f"Installing Pi dependencies: {directory.name}", flush=True)
+    run([npm, "ci" if clean else "install", "--omit=dev", "--legacy-peer-deps",
+         "--no-audit", "--no-fund"], env, cwd=directory)
+    fingerprint = hashlib.sha256(b"\0".join(path.read_bytes() if path.exists() else b""
+                                            for path in files)).hexdigest()
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    stamp.write_text(fingerprint)
+
+
+def reconcile_npm(agent, manifest):
+    directory = agent / "npm"
+    directory.mkdir(exist_ok=True)
+    path = directory / "package.json"
+    project = json.loads(path.read_text()) if path.exists() else {"name": "pi-extensions", "private": True}
+    dependencies = project.setdefault("dependencies", {})
+    for name in LEGACY_PACKAGES:
+        dependencies.pop(name, None)
+    for source in manifest["always"]:
+        name = npm_name(source)
+        if name:
+            dependencies[name] = source.rsplit("@", 1)[1]
+    if not path.exists() or json.loads(path.read_text()) != project:
+        path.write_text(json.dumps(project, indent=2) + "\n")
+
+    # Old symlink-based npm installs accumulated nonexistent, recursively rebased paths.
+    # Regenerate both lockfiles, retaining one backup, rather than feeding these to npm.
+    locks = [directory / "package-lock.json", directory / "node_modules/.package-lock.json"]
+    if any(lock.exists() and any(key.startswith("../") and not (directory / key).exists()
+                                for key in json.loads(lock.read_text()).get("packages", {}))
+           for lock in locks):
+        for lock in locks:
+            if lock.exists():
+                backup = lock.with_name(lock.name + ".before-dotfiles")
+                if not backup.exists():
+                    shutil.copy2(lock, backup)
+                lock.unlink()
+        (directory / "node_modules/.dotfiles-dependencies").unlink(missing_ok=True)
+        print("Removed malformed Pi npm lockfiles (backups retained).", flush=True)
+    return directory
+
+
 def main():
     agent = (Path.home() / ".pi/agent").resolve()
     manifest = json.loads((agent / "extensions.json").read_text())
@@ -66,10 +117,9 @@ def main():
         raise RuntimeError("npm is required to install local Pi extension dependencies")
     for package in sorted((agent / "extensions").glob("*/package-lock.json")):
         # Do not install host-provided peers: Pi's loader supplies its own runtime modules.
-        run([npm, "ci", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"],
-            env, cwd=package.parent)
+        install_dependencies(npm, env, package.parent, clean=True)
     reconcile_settings(agent, manifest)
-    run([pi, "update", "--extensions"], env)
+    install_dependencies(npm, env, reconcile_npm(agent, manifest))
     sources = [source for group in manifest.values() for source in group if source.startswith("npm:")]
     args = [pi, "--no-extensions", "--no-skills", "--no-mcp", "--no-session"]
     for source in sources:
@@ -80,7 +130,7 @@ def main():
         raise RuntimeError(result.stderr or result.stdout)
     if result.stderr:
         print(result.stderr, file=sys.stderr, end="")
-    print("Pi and pinned extensions are ready. OmniRoute remains opt-in via -e.")
+    print("Pi and pinned extensions are ready. OmniRoute needs no extension; use models.json.")
 
 
 if __name__ == "__main__":

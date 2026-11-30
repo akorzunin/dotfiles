@@ -17,8 +17,13 @@ require an interactive terminal. Fresh installs use the current Pi release, not
 a repository-pinned core version. Upgrade the core explicitly with `pi update`.
 
 The updater installs local extension dependencies with `npm ci --omit=dev
---legacy-peer-deps`, reconciles global packages, and warms all pinned `-e`
-extension caches without sending a model request. It requires network access.
+--legacy-peer-deps`, installs global manifest pins together with exact versions,
+and warms pinned `-e` caches without sending a model request. Unchanged dependency
+installs are skipped using fingerprints of package.json and package-lock.json;
+remove node_modules to force a reinstall. Malformed npm lockfiles containing
+nonexistent outside-root paths are regenerated with `.before-dotfiles` backups.
+Setup does not update unrelated packages; use `pi update --extensions` explicitly
+for those. Network access is needed for missing or changed dependencies.
 Pi's managed Node/npm path is included even before restarting your shell.
 
 Existing `auth.json`, `models.json`, provider/model defaults and unrelated
@@ -37,8 +42,7 @@ checkout, so keep its ignored runtime files private.
 
 [`extensions.json`](extensions.json) is the shared exact-version manifest for
 setup and [`pi-mode`](../../dot_local/bin/pi-mode). `always` packages are also
-registered for plain `pi`; `subagent` and `optional` packages are only loaded when
-requested. `hpi`/`hpie`/`hpis` disable discovery and load their curated list, avoiding
+registered for plain `pi`; `subagent` packages are only loaded when requested. `hpi`/`hpie`/`hpis` disable discovery and load their curated list, avoiding
 unrelated global extensions and notification skills.
 
 Temporary `-e npm:...` sources with version ranges trigger registry checks on
@@ -49,18 +53,19 @@ To upgrade an extension, change its version in `extensions.json` and rerun
 
 ## OmniRoute or direct Codex
 
-OmniRoute is opt-in, not a global provider override:
+OmniRoute's OpenAI-compatible endpoint works directly with Pi; no extension is
+installed or required. Merge the provider from [`models.json.example`](models.json.example)
+into your machine-local `~/.pi/agent/models.json`, set its `baseUrl` and model IDs
+to match your gateway, and export `OMNIROUTE_API_KEY`. Do not overwrite existing
+providers or commit credentials. Then run:
 
 ```nu
-hpi -e npm:omniroute-pi-ext-integration --model cx/gpt-6.1-sol-high
+hpi --provider omniroute --model auto/coding
 ```
 
-The wrapper resolves that unversioned extension argument to the manifest's pin
-(currently `2.0.1`). Explicit versions and arbitrary user extensions are passed
-through unchanged. On a fresh machine, start `hpi -e
-npm:omniroute-pi-ext-integration`, run `/omni setup` to enter the gateway URL/key,
-then `/omni sync` to populate models before selecting one. The gateway must be
-running and reachable separately; installing its Pi extension does not deploy it.
+The gateway must be running and reachable separately. This direct connection does
+not provide the extension's `/omni` commands; model IDs are maintained in models.json.
+Arbitrary user-supplied `-e` extensions are still passed through unchanged.
 
 For direct Codex subscription access, omit the extension:
 

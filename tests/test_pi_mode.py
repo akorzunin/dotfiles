@@ -50,12 +50,12 @@ class PiModeTests(unittest.TestCase):
                     self.assertRegex(source, r"^npm:(?:@[^/]+/)?[^@]+@\d+\.\d+\.\d+$")
                 self.assertNotIn("--offline", args)
 
-    def test_omniroute_is_opt_in_and_pinned(self):
+    def test_omniroute_needs_no_extension_and_custom_extensions_pass_through(self):
+        args = self.invoke("--provider", "omniroute", "--model", "auto/coding")
         self.assertFalse(any("omniroute" in arg for arg in self.invoke()))
-        args = self.invoke("-e", "npm:omniroute-pi-ext-integration", "--model", "cx/gpt-6.1-sol-high")
-        self.assertEqual(args[-4:], ["-e", "npm:omniroute-pi-ext-integration@2.0.1",
-                                    "--model", "cx/gpt-6.1-sol-high"])
-        self.assertNotIn("--provider", args)
+        self.assertEqual(args[-4:], ["--provider", "omniroute", "--model", "auto/coding"])
+        manifest = json.loads((Path(self.temp.name) / "extensions.json").read_text())
+        self.assertFalse(any("omniroute" in source for group in manifest.values() for source in group))
         custom = self.invoke("-e", "npm:custom-extension@1.0.0")
         self.assertEqual(custom[-2:], ["-e", "npm:custom-extension@1.0.0"])
 
