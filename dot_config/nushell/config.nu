@@ -77,6 +77,7 @@ alias nc = config nu
 const config_dir = (path self | path expand | path dirname)
 use ($config_dir | path join sing-box.nu) *
 use ($config_dir | path join push-check.nu)
+use ($config_dir | path join wt.nu)
 use ($config_dir | path join dropbox-sync-completions.nu) *
 
 # Render diagnostic metadata only at display time, preserving records in $ans.last.
