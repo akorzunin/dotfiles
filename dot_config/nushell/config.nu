@@ -6,7 +6,13 @@ alias l = lazygit
 alias ld = lazydocker
 alias n = nvim
 alias f = fzf
-alias y = yazi
+def --env --wrapped y [...args: string] {
+  let tmp = (mktemp)
+  ^yazi ...$args --cwd-file $tmp
+  let dir = (open --raw $tmp)
+  rm --force $tmp
+  if ($dir | is-not-empty) { cd $dir }
+}
 def cl [] { clear; reset }
 alias py = python
 alias t = ^translate
