@@ -72,13 +72,12 @@ export def --env new [--replace: int] {
   cd $path
 }
 
-# Merge the current slot (default from original: 1) into the original checkout.
-export def merge [slot?: int] {
+def integrate [slot: any, --rebase] {
   let c = (context)
   let path = (selected $c $slot)
   if $path not-in $c.paths { error make {msg: $'No registered worktree at ($path)'} }
   let branch = (git-ok -C $path symbolic-ref --short HEAD)
-  git-ok -C $c.main symbolic-ref --short HEAD | ignore
+  let base = (git-ok -C $c.main symbolic-ref HEAD)
   if (git-ok -C $c.main status --porcelain) != '' { error make {msg: 'Original checkout is not clean; commit or stash first'} }
   let changes = (git-ok -C $path status --short)
   if $changes != '' {
@@ -88,9 +87,21 @@ export def merge [slot?: int] {
     git-ok -C $path add -A | ignore
     git-ok -C $path commit -m $msg | print
   }
+  if $rebase {
+    ^git -C $path rebase --no-update-refs $base
+    if $env.LAST_EXIT_CODE != 0 { error make {msg: $'Rebase stopped in ($path); check git status there. After resolving and continuing, rerun wt rebase.'} }
+    git-ok -C $c.main merge --ff-only -- $branch | print
+    return
+  }
   ^git -C $c.main merge -- $branch
   if $env.LAST_EXIT_CODE != 0 { error make {msg: $'Merge failed; check git status in ($c.main)'} }
 }
+
+# Merge the current slot (default from original: 1) into the original checkout.
+export def merge [slot?: int] { integrate $slot }
+
+# Replay slot commits on the original branch, then fast-forward the original checkout.
+export def rebase [slot?: int] { integrate $slot --rebase }
 
 # Remove a clean worktree; keep its branch. Do not silently delete ignored local files.
 export def --env rm [slot?: int] {
