@@ -1,0 +1,9 @@
+[Default Applications]
+text/markdown=dev.zed.Zed.desktop;
+video/mp4=mpv.desktop;
+video/webm=mpv.desktop;
+video/mpeg=mpv.desktop;
+video/quicktime=mpv.desktop;
+video/x-matroska=mpv.desktop;
+video/x-msvideo=mpv.desktop;
+video/ogg=mpv.desktop;

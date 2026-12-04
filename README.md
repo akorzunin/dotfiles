@@ -88,6 +88,35 @@ See [Pi setup](dot_pi/agent/README.md) for migration, gateway setup and updates.
   After initialization, use `--schedule 30s` for autosync and `--check` for status.
   For setup and SSH browser authorization, see `dot_local/bin/dropbox-sync.md`.
 
+## Default apps on Linux desktops
+
+Edit [`dot_config/mimeapps.list`](dot_config/mimeapps.list) to set shared defaults
+using `.desktop` IDs. It currently sets Zed for Markdown and mpv for common video
+formats. The listed apps must be installed. To check a file's MIME type and the
+current default, run `xdg-mime query filetype ./file.md` and
+`xdg-mime query default text/markdown`.
+
+For an intentional override on one machine, create
+`${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.local.list` outside the repo. Only
+list the types you want to override, for example:
+
+```ini
+[Default Applications]
+text/markdown=org.gnome.TextEditor.desktop;
+```
+
+Run `~/.local/bin/mime-defaults` from your desktop session to apply the change,
+or rerun `update.nu` (also run by `desktop-sync -pu`). Remove the local line and
+reapply to go back to the repo default.
+
+Setup merges the repo and local defaults into the first desktop's XDG defaults
+file (e.g. `~/.config/niri-mimeapps.list`). Don't edit that generated file.
+Desktop-specific defaults outrank `~/.config/mimeapps.list`, so ordinary
+`xdg-mime default` and GUI changes still work for **unmanaged** types but won't
+replace the managed ones. If the desktop-specific file already exists and isn't
+managed by dotfiles, back it up and move any `[Default Applications]` entries
+you want to keep into `mimeapps.local.list` before applying.
+
 ## Google Translate
 
 `desktop-sync -pu` installs `translate-shell` with pacman when missing and links

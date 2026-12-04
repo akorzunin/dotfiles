@@ -35,7 +35,8 @@ class BootstrapTest(unittest.TestCase):
                    XDG_CACHE_HOME=str(home / ".cache"),
                    XDG_DATA_HOME=str(home / ".local/share"),
                    XDG_STATE_HOME=str(home / ".local/state"))
-        for name in ("WAYLAND_DISPLAY", "DISPLAY", "NIRI_SOCKET", "HYPRLAND_INSTANCE_SIGNATURE"):
+        for name in ("WAYLAND_DISPLAY", "DISPLAY", "NIRI_SOCKET", "HYPRLAND_INSTANCE_SIGNATURE",
+                     "XDG_CURRENT_DESKTOP"):
             env.pop(name, None)
         return env
 
@@ -77,6 +78,7 @@ class BootstrapTest(unittest.TestCase):
                                  ROOT / "dot_config/yazi" / relative)
             self.assertFalse((home / ".zoxide.nu").exists())
             self.assertFalse((home / ".cache/nushell/carapace.nu").exists())
+            self.assertEqual(list((home / ".config").glob("*mimeapps.list")), [])
             result = self.start_shell(home, env,
                                       'cd /; cd -; print $env.PWD; c; print "STARTUP_OK"')
             self.assertIn(str(ROOT), result.stdout)
@@ -84,6 +86,34 @@ class BootstrapTest(unittest.TestCase):
             self.assertIn("STARTUP_OK", result.stdout)
             # Idempotent without installing packages or requiring Hyprconf.
             self.run_nu(env, "--no-config-file", "update.nu")
+
+    def test_desktop_mime_defaults_and_local_override(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            env = dict(self.server_env(home), XDG_CURRENT_DESKTOP="Niri:Other")
+            config = home / ".config"
+            config.mkdir()
+            generic = config / "mimeapps.list"
+            generic_contents = "[Default Applications]\nvideo/mp4=losslesscut.desktop;\n"
+            generic.write_text(generic_contents)
+            local = config / "mimeapps.local.list"
+            local.write_text("[Default Applications]\ntext/markdown=obsidian.desktop;\n")
+            self.run_nu(env, "--no-config-file", "update.nu")
+            generated = config / "niri-mimeapps.list"
+            self.assertIn("text/markdown=obsidian.desktop;", generated.read_text())
+            self.assertIn("video/mp4=mpv.desktop;", generated.read_text())
+            self.assertEqual(generic.read_text(), generic_contents)
+            self.assertFalse((config / "other-mimeapps.list").exists())
+
+            local.unlink()
+            self.run_nu(env, "--no-config-file", "update.nu")
+            self.assertIn("text/markdown=dev.zed.Zed.desktop;", generated.read_text())
+            generated.write_text(generic_contents)
+            result = subprocess.run([sys.executable, "dot_local/bin/mime-defaults"], cwd=ROOT,
+                                    env=env, text=True, capture_output=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("is unmanaged", result.stderr)
+            self.assertEqual(generated.read_text(), generic_contents)
 
     def test_desktop_sync_delegates_to_fresh_updater(self):
         for mode in ("success", "failure", "sync-failure"):

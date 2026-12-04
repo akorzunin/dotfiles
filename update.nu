@@ -80,6 +80,14 @@ for relative in ($configs | append $scripts) {
   }
 }
 
+# A desktop-specific MIME policy has no meaning on a headless server.
+if ($env.XDG_CURRENT_DESKTOP? | default '' | is-not-empty) {
+  ^python ./dot_local/bin/mime-defaults
+  if $env.LAST_EXIT_CODE != 0 {
+    error make {msg: "Failed to apply desktop MIME defaults"}
+  }
+}
+
 # Install Pi if missing and reconcile its curated extension setup.
 ^python ./dot_pi/agent/setup.py
 if $env.LAST_EXIT_CODE != 0 {
