@@ -22,6 +22,10 @@ its questionnaire, using the tool's `rpiv:ask-user:prompt` event.
 native notification. Failed/aborted assistant runs keep the existing sound
 suppression behavior.
 
+In an interactive Kitty terminal on Linux, native notifications go through
+Kitty so clicking the Dunst action focuses the originating Pi pane. Other
+terminals keep the upstream notification transport.
+
 Use `/unipi:notify-settings` to configure channels and events, or
 `/unipi:notify-test` for an explicit notification/sound test. Start a new
 `pi-mode` process after changing the launcher's extension list; `/reload` in an
