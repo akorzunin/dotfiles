@@ -435,6 +435,13 @@ def --wrapped hpie [...args: string] {
 def --wrapped hpis [...args: string] {
   with-proxy { pi-mode --subagent ...$args }
 }
+def --wrapped hpid [...args: string] {
+  (hpi --system-prompt "" --no-context-files
+    --session-dir ($nu.home-dir | path join Dropbox diary)
+    -e ($nu.home-dir | path join .pi/agent/extensions/diary/markdown.ts)
+    -e ($nu.home-dir | path join .pi/agent/extensions/explore/prompt.ts)
+    ...$args)
+}
 alias hpil = hpi '/codex-limit'
 def --wrapped hdiscord [...args: string] {
   gui env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY vesktop --no-proxy-server ...$args

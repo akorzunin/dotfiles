@@ -81,6 +81,23 @@ No OmniRoute endpoint or key is required for this path.
 
 ## Modes
 
+`hpid` keeps diary sessions in `~/Dropbox/diary`, separate from `hpi -r`.
+It sends no Pi system-prompt text or project instructions to the model. Active
+tools still supply their normal descriptions and parameter schemas, including
+`ask_user_question` in interactive sessions.
+Use `hpid -r` to resume one (Tab shows diary sessions from all working directories).
+Each `.jsonl` is Pi's resumable session. The matching `.md` is a readable copy
+with YAML metadata and the active branch's user and assistant text, without
+reasoning or tool traffic. The `model` field records the latest assistant reply's
+model ID, or the selected model before the first reply. Resuming an older diary session creates its `.md` too.
+
+Append your own Markdown under `## Notes`. The diary extension refreshes the
+transcript when you open the chat, finish a reply, switch branches, or close Pi.
+It preserves everything below the `<!-- notes below -->` marker
+and never adds those notes to chat context. Keep the marker intact and edit after
+closing the chat to avoid racing a refresh or Dropbox sync. Edits above the marker
+will be replaced. Keep the `.jsonl` to retain resume support.
+
 `hpie` (`pi-mode --explore`) is for general questions and web research. It keeps
 web access, ask-user-question, notifications, and usage limits, but removes the
 system prompt, built-in coding tools, MCP, skills, prompt templates, and project
