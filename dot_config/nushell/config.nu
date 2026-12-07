@@ -470,10 +470,11 @@ def fdv [] {
    }
 }
 def rgv [query: string = ""] {
-   let search = 'sleep 0.1; [ -n {q} ] && rg --smart-case --line-number --no-heading --color=never -- {q} . || true'
+   # Keep path:line:text for fzf's preview and the Neovim jump.
+   let search = 'sleep 0.1; [ -n {q} ] && rg --json --smart-case -- {q} . | delta --paging=never --grep-output-type=classic --grep-separator-symbol=: || true'
    let result = (with-env { SHELL: /bin/sh } {
        let args = [
-           --disabled --no-sort --layout=reverse-list --query $query --prompt 'Search> '
+           --ansi --disabled --no-sort --layout=reverse-list --query $query --prompt 'Search> '
            --bind $'start:reload:($search)'
            --bind $'change:reload:($search)'
            --delimiter ':'
