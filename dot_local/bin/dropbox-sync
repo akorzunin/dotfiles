@@ -60,10 +60,31 @@ def systemd-state [unit: string] {
   $result.stdout | lines | parse '{key}={value}' | transpose --header-row --as-record
 }
 
+def check-bisync-locks [state: path] {
+  let locks = (glob --no-dir --no-symlink ($state | path join '*.lck'))
+  if ($locks | is-empty) { print "Bisync locks: none" }
+  for file in $locks {
+    let lock = (try { open --raw $file | from json })
+    let pid = (try { $lock.PID? | into int })
+    let status = if ($pid | describe) != "int" or $pid <= 0 {
+      "owner unknown"
+    } else if ($"/proc/($pid)" | path exists) {
+      $"PID ($pid) exists; lock may be active"
+    } else {
+      $"likely stale: PID ($pid) is not running"
+    }
+    let renewed = ($lock.TimeRenewed? | default "unknown")
+    let expires = ($lock.TimeExpires? | default "unknown")
+    print $"Bisync lock: ($file) — ($status)"
+    print $"  Renewed: ($renewed); expires: ($expires)"
+  }
+}
+
 def check-sync [] {
   let p = (paths)
   let initialized = (($p.state | path join initialized) | path exists)
   print $"Initialized: ($initialized)"
+  check-bisync-locks $p.state
   let timer = (systemd-state dropbox-sync.timer)
   if $timer.LoadState == "not-found" {
     print "Autosync: not scheduled. Enable with: dropbox-sync --schedule 30s"
@@ -178,7 +199,7 @@ def main [
   --schedule: string # Enable two-way sync timer, e.g. --schedule 30s
   --unschedule  # Disable timer and stop its running transfer
   --setup (-s)  # Open rclone's interactive configuration (does not sync)
-  --check (-c)  # Show autosync timer, next run, and last scheduled sync result
+  --check (-c)  # Show bisync locks, autosync timer, and last scheduled sync result
 ] {
   if ([$setup $check $pull $push $sync ($schedule != null) $unschedule] | where {$in} | length) > 1 {
     error make {msg: "Choose only one option"}
