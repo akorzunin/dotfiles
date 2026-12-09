@@ -517,3 +517,4 @@ def ref [] {
        _ => {}
    }
 }
+alias paste-image = ^wl-paste --type image/png
