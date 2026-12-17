@@ -91,8 +91,9 @@ See [Pi setup](dot_pi/agent/README.md) for migration, gateway setup and updates.
 ## Default apps on Linux desktops
 
 Edit [`dot_config/mimeapps.list`](dot_config/mimeapps.list) to set shared defaults
-using `.desktop` IDs. It currently sets Zed for Markdown and mpv for common video
-formats. The listed apps must be installed. To check a file's MIME type and the
+using `.desktop` IDs. It sets Neovim in Kitty for plain text, Markdown, and common
+source formats, and mpv for common video formats. Setup registers the Neovim
+launcher; both `nvim` and `kitty` must be installed. To check a file's MIME type and the
 current default, run `xdg-mime query filetype ./file.md` and
 `xdg-mime query default text/markdown`.
 

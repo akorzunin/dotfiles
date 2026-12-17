@@ -41,6 +41,13 @@ def main():
     existing = output.read_text(encoding="utf-8") if output.exists() else None
     if existing is not None and not existing.startswith(HEADER):
         raise ValueError(f"{output} is unmanaged; back it up and move its defaults to mimeapps.local.list")
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    launcher = data / "applications/nvim-kitty.desktop"
+    source = repo / "dot_local/share/applications/nvim-kitty.desktop"
+    if not launcher.is_symlink() or launcher.resolve() != source:
+        launcher.parent.mkdir(parents=True, exist_ok=True)
+        launcher.symlink_to(source)
+
     content = HEADER + f"[{SECTION}]\n" + "".join(f"{mime}={apps}\n" for mime, apps in defaults.items())
     if content != existing:
         config.mkdir(parents=True, exist_ok=True)

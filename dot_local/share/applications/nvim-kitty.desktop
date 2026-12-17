@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Neovim in Kitty
+TryExec=nvim
+Exec=kitty --detach -- nvim -- %F
+NoDisplay=true

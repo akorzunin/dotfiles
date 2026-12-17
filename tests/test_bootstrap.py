@@ -79,6 +79,7 @@ class BootstrapTest(unittest.TestCase):
             self.assertFalse((home / ".zoxide.nu").exists())
             self.assertFalse((home / ".cache/nushell/carapace.nu").exists())
             self.assertEqual(list((home / ".config").glob("*mimeapps.list")), [])
+            self.assertFalse((home / ".local/share/applications/nvim-kitty.desktop").exists())
             result = self.start_shell(home, env,
                                       'cd /; cd -; print $env.PWD; c; print "STARTUP_OK"')
             self.assertIn(str(ROOT), result.stdout)
@@ -90,7 +91,9 @@ class BootstrapTest(unittest.TestCase):
     def test_desktop_mime_defaults_and_local_override(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary)
-            env = dict(self.server_env(home), XDG_CURRENT_DESKTOP="Niri:Other")
+            data = home / "custom-data"
+            env = dict(self.server_env(home), XDG_CURRENT_DESKTOP="Niri:Other",
+                       XDG_DATA_HOME=str(data))
             config = home / ".config"
             config.mkdir()
             generic = config / "mimeapps.list"
@@ -101,13 +104,18 @@ class BootstrapTest(unittest.TestCase):
             self.run_nu(env, "--no-config-file", "update.nu")
             generated = config / "niri-mimeapps.list"
             self.assertIn("text/markdown=obsidian.desktop;", generated.read_text())
+            self.assertIn("text/plain=nvim-kitty.desktop;", generated.read_text())
+            self.assertIn("text/css=nvim-kitty.desktop;", generated.read_text())
             self.assertIn("video/mp4=mpv.desktop;", generated.read_text())
+            launcher = data / "applications/nvim-kitty.desktop"
+            self.assertEqual(launcher.resolve(), ROOT / "dot_local/share/applications/nvim-kitty.desktop")
+            self.assertIn("Exec=kitty --detach -- nvim -- %F", launcher.read_text())
             self.assertEqual(generic.read_text(), generic_contents)
             self.assertFalse((config / "other-mimeapps.list").exists())
 
             local.unlink()
             self.run_nu(env, "--no-config-file", "update.nu")
-            self.assertIn("text/markdown=dev.zed.Zed.desktop;", generated.read_text())
+            self.assertIn("text/markdown=nvim-kitty.desktop;", generated.read_text())
             generated.write_text(generic_contents)
             result = subprocess.run([sys.executable, "dot_local/bin/mime-defaults"], cwd=ROOT,
                                     env=env, text=True, capture_output=True, timeout=10)

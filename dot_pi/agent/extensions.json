@@ -1,6 +1,7 @@
 {
   "always": [
     "extensions/notify-sound.ts",
+    "extensions/local-file-links.ts",
     "npm:pi-web-access@0.38.0",
     "npm:@juicesharp/rpiv-ask-user-question@2.15.0",
     "extensions/notify-auto",

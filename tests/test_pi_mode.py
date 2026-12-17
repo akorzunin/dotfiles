@@ -50,6 +50,11 @@ class PiModeTests(unittest.TestCase):
                     self.assertRegex(source, r"^npm:(?:@[^/]+/)?[^@]+@\d+\.\d+\.\d+$")
                 self.assertNotIn("--offline", args)
 
+    def test_local_file_links_load_with_curated_extensions(self):
+        args = self.invoke("--default")
+        sources = [args[i + 1] for i, arg in enumerate(args) if arg == "-e"]
+        self.assertIn(str(Path(self.temp.name) / "extensions/local-file-links.ts"), sources)
+
     def test_omniroute_needs_no_extension_and_custom_extensions_pass_through(self):
         args = self.invoke("--provider", "omniroute", "--model", "auto/coding")
         self.assertFalse(any("omniroute" in arg for arg in self.invoke()))

@@ -48,6 +48,10 @@ setup and [`pi-mode`](../../dot_local/bin/pi-mode). `always` packages are also
 registered for plain `pi`; `subagent` packages are only loaded when requested. `hpi`/`hpie`/`hpis` disable discovery and load their curated list, avoiding
 unrelated global extensions and notification skills.
 
+[`local-file-links.ts`](extensions/local-file-links.ts) turns relative file links
+in assistant replies into absolute `file://` links for the terminal, using the
+session's working directory. It leaves the saved transcript unchanged.
+
 Temporary `-e npm:...` sources with version ranges trigger registry checks on
 every launch. Exact versions load their cached copy without those checks, so
 these modes do not need `--offline`. Normal model and web requests remain enabled.
