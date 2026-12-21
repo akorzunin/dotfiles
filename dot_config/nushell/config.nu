@@ -42,6 +42,56 @@ def fkill [] {
   print $'💀 ($pid)'
 }
 alias fk = fkill
+
+# Close Kitty windows on the focused Niri workspace, not shared Kitty processes.
+#
+# Use one ID filter at a time. Combine it with --list to preview the windows that would close.
+def --wrapped kill-kitty [
+  --help (-h)       # Show usage.
+  --list (-l)       # List matching windows without closing them.
+  ...args: string   # -e/--exclude ID ... or -o/--only ID ...
+] {
+  if $help { return (help kill-kitty) }
+
+  # Nushell list-valued flags require brackets; parse the space-separated IDs here.
+  let mode = ($args | get -o 0)
+  let ids = if $mode == null {
+    []
+  } else {
+    let values = ($args | skip 1)
+    if ($mode not-in ['-e' '--exclude' '-o' '--only']) or ($values | is-empty) or (
+      $values | any {|id| $id !~ '^[0-9]+$' }
+    ) {
+      error make {msg: 'Use kill-kitty [--list] [--exclude ID ... | --only ID ...] with one filter and numeric window IDs.'}
+    }
+    $values | each {|id| $id | into int }
+  }
+
+  let workspace = (^niri msg --json workspaces | from json | where is_focused | get -o 0.id)
+  if $workspace == null {
+    error make {msg: "No focused Niri workspace"}
+  }
+
+  let windows = (^niri msg --json windows | from json | where {|window|
+    $window.workspace_id == $workspace and (
+      $window.app_id == 'kitty' or ($window.pid != null and (
+        ($"/proc/($window.pid)/exe" | path expand | path basename) == 'kitty'
+      ))
+    )
+  })
+  let targets = match $mode {
+    '-e' | '--exclude' => { $windows | where {|window| $window.id not-in $ids } }
+    '-o' | '--only' => { $windows | where {|window| $window.id in $ids } }
+    _ => $windows
+  }
+  if $list { return ($targets | select id app_id title) }
+
+  # Close the focused window last: it may be running this command.
+  for window in ($targets | sort-by is_focused) {
+    ^niri msg action close-window --id $window.id
+  }
+}
+
 alias o = xdg-open
 def batt [] {
   upower -i /org/freedesktop/UPower/devices/battery_BAT0
