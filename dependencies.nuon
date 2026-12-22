@@ -9,4 +9,10 @@
   desktop: [
     {command: trans, package: translate-shell}
   ]
+  # Only for desktops with Hyprconf's remote dictation profile.
+  dictation: [
+    {command: ansible-playbook, package: ansible-core}
+    {command: ssh, package: openssh}
+    {command: setfacl, package: acl}
+  ]
 }

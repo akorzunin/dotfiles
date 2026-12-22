@@ -229,6 +229,47 @@ class BootstrapTest(unittest.TestCase):
             yay.chmod(0o755)
             self.run_nu(env, "--no-config-file", "update.nu")
 
+    def test_desktop_dictation_installs_once_and_reapplies_client(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            env = self.server_env(home)
+            profile = home / '.config/niri/gigaam/whispers.toml'
+            profile.parent.mkdir(parents=True)
+            profile.touch()
+            repo = home / 'Documents/ansible-playbooks'
+            (repo / 'playbooks/gigaam').mkdir(parents=True)
+            for name in ('hosts', '.ansible_pass', 'playbooks/gigaam/client.yaml'):
+                (repo / name).touch()
+            # Never depend on the host's /dev/uinput or grant real device access.
+            (home / 'bin/sh').unlink()
+            scripts = {
+                'sh': (f'#!{sys.executable}\nimport os, pathlib, sys\n'
+                       'script = pathlib.Path(sys.argv[1]).read_text()\n'
+                       'os.execl("/bin/sh", "sh", "-c", script.replace("/dev/uinput", os.environ["HOME"] + "/uinput"))\n'),
+                'id': '#!/bin/sh\necho 1234\n',
+                'sudo': ('#!/bin/sh\necho "$*" >> "$HOME/sudo.log"\n'
+                         'if [ "$1" = tee ]; then while read -r line; do echo "$line" >> "$HOME/rules"; done; fi\n'
+                         'if [ "$2" = trigger ]; then : > "$HOME/uinput"; fi\n'),
+                'yay': '#!/bin/sh\necho "$*" >> "$HOME/yay.log"\n',
+                'ansible-playbook': '#!/bin/sh\necho "$*" >> client.log\n',
+            }
+            for name, script in scripts.items():
+                path = home / 'bin' / name
+                path.write_text(script)
+                path.chmod(0o755)
+            self.run_nu(env, '--no-config-file', 'update.nu')
+            self.assertFalse((home / 'yay.log').exists())
+            self.assertFalse((repo / 'client.log').exists())
+            self.run_nu(env, '--no-config-file', 'update.nu', '--desktop')
+            self.assertIn('pacman -S --needed translate-shell openssh acl', (home / 'sudo.log').read_text())
+            self.assertIn('setfacl -m u:1234:rw', (home / 'rules').read_text())
+            (home / 'bin/whispers').symlink_to(home / 'bin/yay')
+            self.run_nu(env, '--no-config-file', 'update.nu', '--desktop')
+            self.assertEqual((home / 'yay.log').read_text().count('whispers-bin'), 1)
+            self.assertEqual((home / 'rules').read_text().count('setfacl'), 1)
+            self.assertEqual((repo / 'client.log').read_text().splitlines(),
+                             ['-i hosts --vault-password-file=.ansible_pass playbooks/gigaam/client.yaml'] * 2)
+
     def test_optional_init_is_generated_and_preserved(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary)

@@ -56,7 +56,8 @@ A failed installation stops setup before linking.
 - `desktop-sync -pu`: pull repositories, then run the freshly pulled updater
   with both lists. `desktop-sync -u` fetches instead of pulling.
 
-Only official pacman packages are supported; install AUR packages separately.
+The manifest supports only official pacman packages. Desktop hooks can also use
+`yay`, as in [remote dictation](#remote-dictation).
 
 ### Pi
 
@@ -117,6 +118,28 @@ Desktop-specific defaults outrank `~/.config/mimeapps.list`, so ordinary
 replace the managed ones. If the desktop-specific file already exists and isn't
 managed by dotfiles, back it up and move any `[Default Applications]` entries
 you want to keep into `mimeapps.local.list` before applying.
+
+## Remote dictation
+
+With Hyprconf's `~/.config/niri/gigaam/whispers.toml` in place, `desktop-sync -pu`
+(or `-u`) installs missing `whispers-bin` via `yay` and the `dictation` pacman
+packages. Press **Mod+Shift+W** to record and again to transcribe on the workstation
+and paste. **Mod+W** remains local.
+
+Setup runs only `playbooks/gigaam/client.yaml` in `~/Documents/ansible-playbooks`
+to enable the loopback SSH socket. If the playbook, private `hosts` inventory or
+`.ansible_pass` is missing, setup warns and skips forwarding. Restore the files
+and rerun `desktop-sync -u`. SSH needs a verified workstation host key and
+non-interactive key login. Test without recording:
+
+```sh
+whispers -c ~/.config/niri/gigaam/whispers.toml cloud check
+```
+
+For automatic paste, if `/dev/uinput` is inaccessible, setup uses `sudo` to load
+`uinput` at boot and install `/etc/udev/rules.d/91-whispers-<uid>.rules`. This
+allows **any process running as your UID** to simulate keystrokes, without
+adding you to the `input` group.
 
 ## Google Translate
 

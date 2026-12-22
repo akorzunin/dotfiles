@@ -3,7 +3,10 @@ def main [
   --desktop  # Also install desktop dependencies from dependencies.nuon
 ] {
 let dependencies = (open dependencies.nuon)
-let selected = if $desktop {
+let dictation = $desktop and ($env.HOME | path join .config/niri/gigaam/whispers.toml | path exists)
+let selected = if $dictation {
+  $dependencies.common | append $dependencies.desktop | append $dependencies.dictation
+} else if $desktop {
   $dependencies.common | append $dependencies.desktop
 } else {
   $dependencies.common
@@ -77,6 +80,13 @@ for relative in ($configs | append $scripts) {
   ^python ./dot_local/bin/sync.py link $relative
   if $env.LAST_EXIT_CODE != 0 {
     error make {msg: $"Failed to link ($relative)"}
+  }
+}
+
+if $dictation {
+  ^sh ./etc/whispers/install.sh
+  if $env.LAST_EXIT_CODE != 0 {
+    error make {msg: "Whispers desktop setup failed"}
   }
 }
 
