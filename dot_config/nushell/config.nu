@@ -329,6 +329,25 @@ $env.config.keybindings = ($env.config.keybindings | append {
   }
 })
 
+# F2 converts one pasted Bash command, not a script or shell expressions.
+def bash-to-nu [] {
+  let parts = (commandline | str trim | split row --regex '[ \t]+\\[ \t]*\r?\n')
+  if ($parts | length) < 2 or ($parts | any {|part| $part =~ '\n|\\$' }) {
+    return
+  }
+
+  let body = ($parts | str join (char newline))
+  commandline edit --replace $"\(($body)\)"
+}
+
+$env.config.keybindings = ($env.config.keybindings | append {
+  name: bash_to_nu
+  modifier: none
+  keycode: f2
+  mode: [emacs vi_insert]
+  event: { send: executehostcommand, cmd: 'bash-to-nu' }
+})
+
 # History search
 def hs [
   --execute (-e)  # Execute the command instead of copying it
